@@ -37,13 +37,15 @@ export default function ContractsPage() {
   const searchParam      = searchParams.get('q') ?? ''
   useEffect(() => { initSeed() }, [])
 
-  // Фильтры живут в URL — так они переживают переход на карточку контракта и кнопку "Назад"
+  // Фильтрация локальная: обновляем URL без серверного перехода.
+  // Next.js синхронизирует History API с useSearchParams и кнопкой "Назад".
   function updateFilter(key: string, value: string) {
-    const params = new URLSearchParams(searchParams.toString())
+    // Читаем актуальный адрес, чтобы быстрые изменения не затирали друг друга.
+    const params = new URLSearchParams(window.location.search)
     if (!value || value === 'all') params.delete(key)
     else params.set(key, value)
     const qs = params.toString()
-    router.replace(`/contracts${qs ? '?' + qs : ''}`)
+    window.history.replaceState(null, '', `/contracts${qs ? '?' + qs : ''}`)
   }
 
   const filterDirection = directionParam as Direction | 'all'
@@ -161,7 +163,7 @@ export default function ContractsPage() {
           </select>
         ))}
         {(search || filterDirection !== 'all' || filterStatus !== 'all' || filterPayment !== 'all' || filterCustomer !== 'all' || filterContractor !== 'all' || objectParam !== 'all') && (
-          <button onClick={() => router.replace('/contracts')}
+          <button onClick={() => window.history.replaceState(null, '', '/contracts')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 14px', borderRadius: 11, border: '1px solid var(--line)', background: '#fff', color: 'var(--muted-ink)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             <X size={14} /> Сбросить фильтры
           </button>
