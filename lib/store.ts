@@ -208,8 +208,7 @@ export const useStore = create<AppState>()((set, get) => ({
   addContract: async (c) => {
     await mutate('contracts', 'insert', c)
     set((s) => ({ contracts: [...s.contracts, c] }))
-    const author = await getAuthorName()
-    await mutate('contract_history', 'insert', { id: Math.random().toString(36).slice(2), contractId: c.id, action: 'Создан контракт', author, createdAt: new Date().toISOString() })
+    await get().logChange(c.id, 'Создан контракт')
   },
   updateContract: async (c) => {
     const old = get().contracts.find(x => x.id === c.id)

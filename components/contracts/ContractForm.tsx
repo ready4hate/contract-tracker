@@ -46,6 +46,7 @@ export function ContractForm({ open, onClose, initial }: Props) {
 
   const [creating, setCreating] = useState<'object' | 'customer' | 'contractor' | null>(null)
   const [hasDraft, setHasDraft] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [freshObjects, setFreshObjects] = useState<{id: string, name: string}[]>([])
   const [freshCounterparties, setFreshCounterparties] = useState<{id: string, name: string, type: string}[]>([])
 
@@ -56,13 +57,14 @@ export function ContractForm({ open, onClose, initial }: Props) {
     notes: '', createdAt: new Date().toISOString().slice(0, 10),
   }
 
-  const { register, handleSubmit, setValue, watch, reset } = useForm<Contract>({
+  const { register, handleSubmit, setValue, watch, reset, formState: { isSubmitting } } = useForm<Contract>({
     defaultValues: initial ?? emptyDefaults,
   })
 
   // Проверяем черновик при открытии новой формы
   useEffect(() => {
     if (open) {
+      setSaveError('')
       if (!initial) {
         const saved = localStorage.getItem(DRAFT_KEY)
         if (saved) {
@@ -103,9 +105,15 @@ export function ContractForm({ open, onClose, initial }: Props) {
     setHasDraft(false)
   }
 
-  const onSubmit = (data: Contract) => {
-    if (initial) updateContract({ ...data, id: initial.id })
-    else addContract({ ...data, id: newId() })
+  const onSubmit = async (data: Contract) => {
+    setSaveError('')
+    try {
+      if (initial) await updateContract({ ...data, id: initial.id })
+      else await addContract({ ...data, id: newId() })
+    } catch (error) {
+      setSaveError(`Не удалось сохранить контракт: ${error instanceof Error ? error.message : String(error)}`)
+      return
+    }
     clearDraft()
     reset(); onClose()
   }
@@ -177,7 +185,7 @@ export function ContractForm({ open, onClose, initial }: Props) {
           <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: 8, border: 'none', background: 'var(--bg)', color: 'var(--muted-ink)', cursor: 'pointer', fontSize: 18, display: 'grid', placeItems: 'center' }}>✕</button>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+        <form onSubmit={handleSubmit(onSubmit, () => setSaveError('Заполните обязательные поля: номер контракта, начало и окончание.'))} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
         <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', flex: 1 }}>
 
           {/* Баннер черновика */}
@@ -311,9 +319,10 @@ export function ContractForm({ open, onClose, initial }: Props) {
           </div>
 
         </div>
+          {saveError && <div role="alert" style={{ padding: '10px 22px', color: 'var(--danger)', background: 'var(--danger-soft)', fontSize: 13, overflowWrap: 'anywhere' }}>{saveError}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, padding: '16px 22px', borderTop: '1px solid var(--line)', flexShrink: 0 }}>
             <button type="button" onClick={onClose} style={{ padding: '9px 18px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>Отмена</button>
-            <button type="submit" style={{ padding: '9px 18px', borderRadius: 10, border: '1px solid #182033', background: '#182033', color: '#fff', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>{initial ? 'Сохранить' : 'Создать'}</button>
+            <button type="submit" disabled={isSubmitting} style={{ padding: '9px 18px', borderRadius: 10, border: '1px solid #182033', background: '#182033', color: '#fff', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: isSubmitting ? 'wait' : 'pointer' }}>{isSubmitting ? 'Сохранение…' : initial ? 'Сохранить' : 'Создать'}</button>
           </div>
         </form>
       </div>
