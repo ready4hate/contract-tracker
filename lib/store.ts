@@ -43,7 +43,7 @@ interface AppState {
 
   // Data loading
   loadAll: () => Promise<void>
-  syncDocuments: () => Promise<void>
+  syncDocuments: (contractId: string) => Promise<void>
 
   // Contract actions
   addContract: (c: Contract) => Promise<void>
@@ -314,8 +314,9 @@ export const useStore = create<AppState>()((set, get) => ({
     set((s) => ({ documents: s.documents.filter((x) => x.id !== id) }))
     if (doc) await get().logChange(doc.contractId, `Удалён документ: ${doc.fileName}`)
   },
-  syncDocuments: async () => {
-    try { await fetch('/api/sync-docs') } catch {}
+  syncDocuments: async (contractId) => {
+    const res = await fetch(`/api/sync-docs?contractId=${encodeURIComponent(contractId)}`)
+    if (!res.ok) throw new Error('Не удалось проверить документы')
   },
 
   // Tasks

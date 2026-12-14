@@ -45,9 +45,13 @@ export function ContractDocuments({ contractId }: { contractId: string }) {
   const contract = contracts.find(c => c.id === contractId)
 
   useEffect(() => {
+    let active = true
     setSyncing(true)
-    syncDocuments().catch(console.error).finally(() => setSyncing(false))
-  }, [contractId])
+    syncDocuments(contractId).catch(console.error).finally(() => {
+      if (active) setSyncing(false)
+    })
+    return () => { active = false }
+  }, [contractId, syncDocuments])
 
   const contractDocs = documents
     .filter(d => d.contractId === contractId)
@@ -98,7 +102,7 @@ export function ContractDocuments({ contractId }: { contractId: string }) {
   const handleDrop = async (e: React.DragEvent<HTMLButtonElement>) => {
     e.preventDefault()
     setDragOver(false)
-    if (uploading || syncing) return
+    if (uploading) return
     await handleFiles(Array.from(e.dataTransfer.files))
   }
 
@@ -137,6 +141,7 @@ export function ContractDocuments({ contractId }: { contractId: string }) {
       {/* Шапка */}
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
         <div style={{ fontWeight: 700, fontSize: 15 }}>📎 Документы ({allDocs.length})</div>
+        {syncing && <span role="status" style={{ marginLeft: 12, fontSize: 12, color: 'var(--faint)' }}>Проверяем файлы в фоне…</span>}
       </div>
 
       {/* Фильтр по категориям */}
@@ -228,21 +233,15 @@ export function ContractDocuments({ contractId }: { contractId: string }) {
           style={{ padding: '8px 12px', border: '1px solid var(--line)', borderRadius: 9, fontFamily: 'inherit', fontSize: 13, background: '#fff', color: 'var(--ink)', flexShrink: 0 }}>
           {DOCUMENT_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
-        <button onClick={() => fileInputRef.current?.click()} disabled={uploading || syncing}
-          onDragEnter={e => { e.preventDefault(); if (!uploading && !syncing) setDragOver(true) }}
-          onDragOver={e => { e.preventDefault(); if (!uploading && !syncing) e.dataTransfer.dropEffect = 'copy' }}
+        <button onClick={() => fileInputRef.current?.click()} disabled={uploading}
+          onDragEnter={e => { e.preventDefault(); if (!uploading) setDragOver(true) }}
+          onDragOver={e => { e.preventDefault(); if (!uploading) e.dataTransfer.dropEffect = 'copy' }}
           onDragLeave={e => { e.preventDefault(); setDragOver(false) }}
           onDrop={handleDrop}
-          title={syncing ? 'Дождитесь окончания синхронизации' : ''}
-          style={{ flex: 1, padding: '9px 14px', border: `1.5px dashed ${syncing ? '#f59e0b' : dragOver ? '#2f6bdc' : '#d4dae2'}`, borderRadius: 10, background: syncing ? '#fffbeb' : dragOver ? '#eff6ff' : 'none', fontFamily: 'inherit', fontSize: 13, color: syncing ? '#d97706' : dragOver ? 'var(--maf)' : 'var(--faint)', cursor: uploading || syncing ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'border-color .15s, background .15s, color .15s' }}
-          onMouseEnter={e => { if (!uploading && !syncing) { (e.currentTarget as HTMLElement).style.borderColor = '#2f6bdc'; (e.currentTarget as HTMLElement).style.color = 'var(--maf)' } }}
-          onMouseLeave={e => { if (!syncing) { (e.currentTarget as HTMLElement).style.borderColor = '#d4dae2'; (e.currentTarget as HTMLElement).style.color = 'var(--faint)' } }}>
-          {syncing ? (
-            <>
-              <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid #f59e0b', borderTopColor: 'transparent', display: 'inline-block', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} />
-              Подождите, идёт синхронизация...
-            </>
-          ) : uploading ? (
+          style={{ flex: 1, padding: '9px 14px', border: `1.5px dashed ${dragOver ? '#2f6bdc' : '#d4dae2'}`, borderRadius: 10, background: dragOver ? '#eff6ff' : 'none', fontFamily: 'inherit', fontSize: 13, color: dragOver ? 'var(--maf)' : 'var(--faint)', cursor: uploading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'border-color .15s, background .15s, color .15s' }}
+          onMouseEnter={e => { if (!uploading) { (e.currentTarget as HTMLElement).style.borderColor = '#2f6bdc'; (e.currentTarget as HTMLElement).style.color = 'var(--maf)' } }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = '#d4dae2'; (e.currentTarget as HTMLElement).style.color = 'var(--faint)' }}>
+          {uploading ? (
             <>
               <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid #2f6bdc', borderTopColor: 'transparent', display: 'inline-block', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} />
               Загрузка...

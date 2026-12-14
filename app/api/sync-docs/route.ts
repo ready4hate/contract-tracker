@@ -10,19 +10,22 @@ function sanitizePathSegment(value: string | undefined) {
   return (value || '').replace(/[/\\?%*:|"<>]/g, '_').trim() || 'unknown'
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const contractId = new URL(request.url).searchParams.get('contractId')
+    if (!contractId) return NextResponse.json({ error: 'contractId is required' }, { status: 400 })
+
     const canDeleteWithServiceRole = Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE)
     const supabaseAdmin = canDeleteWithServiceRole ? createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE!) : anonSupabase
 
     const [{ error: docsError, data: documents }, { error: contractsError, data: contracts }] = await Promise.all([
-      supabaseAdmin.from('documents').select('*'),
-      supabaseAdmin.from('contracts').select('id,number'),
+      supabaseAdmin.from('documents').select('*').eq('contractId', contractId),
+      supabaseAdmin.from('contracts').select('id,number').eq('id', contractId),
     ])
 
     if (docsError) return NextResponse.json({ error: docsError.message }, { status: 500 })
     if (contractsError) return NextResponse.json({ error: contractsError.message }, { status: 500 })
-    if (!documents) return NextResponse.json({ success: true, documents: [] })
+    if (!documents?.length) return NextResponse.json({ success: true, documents: [] })
 
     const yandex = createYandexDiskClient()
     if (!yandex) return NextResponse.json({ error: 'Yandex client not configured' }, { status: 500 })
@@ -71,7 +74,7 @@ export async function GET() {
       }
     }
 
-    const { data: updatedDocs, error: updatedError } = await supabaseAdmin.from('documents').select('*').order('uploadedAt', { ascending: false })
+    const { data: updatedDocs, error: updatedError } = await supabaseAdmin.from('documents').select('*').eq('contractId', contractId).order('uploadedAt', { ascending: false })
     if (updatedError) return NextResponse.json({ error: updatedError.message }, { status: 500 })
 
     return NextResponse.json({ success: true, documents: updatedDocs ?? [], staleDocCount: staleDocIds.length, deletedLocally })
